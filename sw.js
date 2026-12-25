@@ -1,4 +1,4 @@
-const CACHE = 'btwinus-v10';
+const CACHE = 'btwinus-v11';
 
 const ASSETS = [
   '/',

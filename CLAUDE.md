@@ -8,7 +8,7 @@ Btwinus is **anonymous, end-to-end encrypted, browser-only, peer-to-peer chat vi
 
 The pitch on the homepage, "no app, no account, no server", is **literally true**, not marketing. There is no backend. The `server/` directory exists but is empty. The encryption happens in the browser, the WebRTC handshake travels through the URL itself, and once two peers are connected, messages go directly browser-to-browser. Preserve that invariant.
 
-Domain: `btwinus.com`. Hosting: GitHub Pages (via `CNAME` file), **proxied by Cloudflare** (`server: cloudflare` on every response). Cloudflare's bot settings sit in front of `robots.txt`: its "Block AI bots" toggle returns 403 to GPTBot/ClaudeBot/PerplexityBot no matter what `robots.txt` says, so keep it off. Verify with `curl -o /dev/null -w '%{http_code}' -A GPTBot https://btwinus.com/` → must be 200. Analytics: Google `gtag.js` (`G-G0XHHXR5YY`) with **Consent Mode v2**: `analytics_storage` defaults to `denied` (inline in each GA page's head, before `config`), flipped to `granted` only by the cookie banner in `js/consent.js`. There are no ads, so `ad_*` consent signals stay permanently denied. Choice persists in `localStorage['btw_consent']` (`granted`/`denied`). GA is only on `/`, `/fr/`, `/ln/`, `/chat.html`: blog pages have no analytics. Bing Webmaster verification meta tag is in all main landing pages.
+Domain: `btwinus.com`. Hosting: GitHub Pages (via `CNAME` file), **proxied by Cloudflare** (`server: cloudflare` on every response). Cloudflare's bot settings sit in front of `robots.txt`: its "Block AI bots" toggle returns 403 to GPTBot/ClaudeBot/PerplexityBot no matter what `robots.txt` says, so keep it off. Verify with `curl -o /dev/null -w '%{http_code}' -A GPTBot https://btwinus.com/` → must be 200. Analytics: Google `gtag.js` (`G-G0XHHXR5YY`) with **Consent Mode v2**: `analytics_storage` defaults to `denied` (inline in each GA page's head, before `config`), flipped to `granted` only by the cookie banner in `js/consent.js`. There are no ads, so `ad_*` consent signals stay permanently denied. Choice persists in `localStorage['btw_consent']` (`granted`/`denied`). GA is only on `/`, `/fr/`, `/ln/`, `/chat.html`: blog pages have no analytics. **Before touching analytics, read "Owner switch (GA4)" below:** gtag.js is never loaded by a plain `<script src>`; it is added only by the inline `btwGaGate` check. Bing Webmaster verification meta tag is in all main landing pages.
 
 ## How to work on it
 
@@ -126,6 +126,16 @@ These are scattered. When you change a file, find the existing `?v=N` references
 - `app.js?v=18` (chat.html only)
 
 This is fragile. Don't be afraid to bump even if you're not 100% sure, over-bumping costs one extra fetch, under-bumping serves stale content.
+
+## Owner switch (GA4)
+
+Owner decision 2026-12-25. Opening any page with `?owner-gradi-7429` saves localStorage `owner-gradi-7429` = `1` in that browser; from then on gtag.js is never loaded on that device (no request to googletagmanager.com or google-analytics.com, nothing counted). Opening any page with `?owner-gradi-7429=off` removes the flag. Nothing is shown to anyone; the parameter name is visible in page source, which is harmless (it only stops counting the browser that uses it).
+
+- Links: https://btwinus.com/?owner-gradi-7429 (stop counting this browser), https://btwinus.com/?owner-gradi-7429=off (count it again).
+- **Where:** an inline `<script>(function btwGaGate(){...})()</script>` in the head of each GA page (`index.html`, `fr/index.html`, `ln/index.html`, `chat.html`), right where the old `<script async src=".../gtag/js?id=G-G0XHHXR5YY">` was. It reads the parameter, then returns before adding gtag.js when the flag is set. Otherwise it creates the gtag.js script element itself. The inline block after it (dataLayer, `gtag()`, Consent Mode defaults, `config`) is unchanged and runs either way, so `gtag()` calls (also from `js/consent.js`) never throw; without gtag.js they only fill `dataLayer`. The cookie banner, Consent Mode and `btw_consent` work as before.
+- **Live host only:** gtag.js loads only on `btwinus.com` and `www.btwinus.com`, never on localhost, previews or copies. A browser test that needs GA hits locally sets localStorage `ga-local` = `1` first.
+- **Rule for future work:** any new page, template or GA/tag change must load gtag.js only through this inline check (copy `btwGaGate` verbatim, before the gtag block), and must never add a second GA or GTM loader (a plain `<script src="https://www.googletagmanager.com/...">`) that skips it. `grep -rl 'gtag/js' --include=*.html .` must list only files where the URL appears inside `btwGaGate`.
+- **Verify:** headless Chrome (Playwright, `channel: 'chrome'`), counting requests to `googletagmanager.com` and `google-analytics.com`: a normal visit on btwinus.com loads gtag.js; after `?owner-gradi-7429`, `/fr/` and `/chat.html` make 0 requests; after `?owner-gradi-7429=off` it loads again; localhost (`python3 -m http.server`) makes 0 requests unless `ga-local` is set. To test the live-host logic locally, route `https://btwinus.com/*` to the local files with `page.route`.
 
 ## Security headers
 
