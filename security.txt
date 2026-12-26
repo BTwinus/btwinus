@@ -1,5 +1,6 @@
 # Btwinus security contact
 Contact: https://github.com/BTwinus/btwinus/security/advisories/new
+Contact: mailto:hello@btwinus.com
 Contact: https://btwinus.com/privacy/
 Expires: 2027-09-06T00:00:00.000Z
 Preferred-Languages: en, fr
